@@ -4,34 +4,41 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { logService, savePurchase } from "@/lib/garage-store";
 import { fmtDate, fmtMoney, parseMoney, titleCase } from "@/lib/format";
 import { currentMiles, todayIso } from "@/lib/maintenance";
-import { DEFAULTS, quote } from "@/lib/quote";
+import { byId } from "@/lib/parts";
+import { DEFAULTS, quote, type QuoteItem } from "@/lib/quote";
+import { RepairAdvisor } from "./RepairAdvisor";
 import { REPAIR_ID, type Car } from "@/lib/types";
 import { CPI_SOURCE, ownership, REPAIR_RULE, type Ownership } from "@/lib/value";
 
 // Chart colors, checked for color-blind separation and contrast on the dark panel.
 const VALUE = "#1a9cbd", SPENT = "#cf7f12";
 
-/** Total of the repairs waiting in this car's 3D-view quote (saved in this browser by the hologram). */
-function usePendingQuote(car: Car) {
+export interface PendingQuote { total: number; items: QuoteItem[]; rate: number; tax: number }
+const NO_QUOTE: PendingQuote = { total: 0, items: [], rate: DEFAULTS.rate, tax: DEFAULTS.tax };
+
+/** The repairs waiting in this car's 3D-view quote (saved in this browser by the hologram), and the shop rate. */
+function usePendingQuote(car: Car): PendingQuote {
   const label = [car.year, titleCase(car.make), car.model, car.trim].filter(Boolean).join(" ");
-  const read = () => {
+  const read = (): PendingQuote => {
     try {
-      const items = JSON.parse(localStorage.getItem("vinsight.quote." + label) || "[]");
+      const raw = JSON.parse(localStorage.getItem("vinsight.quote." + label) || "[]");
       const set = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("vinsight.quote.settings") || "{}") };
-      if (!Array.isArray(items) || !items.length) return 0;
-      return quote(items, { rate: Number(set.rate) || DEFAULTS.rate, tax: set.tax, vehicle: { cylinders: car.engine.cylinders } }).total;
-    } catch { return 0; }
+      const rate = Number(set.rate) || DEFAULTS.rate, tax = Number(set.tax) || 0;
+      const items: QuoteItem[] = Array.isArray(raw) ? raw.filter((i) => i && byId[i.id]) : [];
+      const total = items.length ? quote(items, { rate, tax, vehicle: { cylinders: car.engine.cylinders } }).total : 0;
+      return { total, items, rate, tax };
+    } catch { return NO_QUOTE; }
   };
-  const [total, setTotal] = useState(0);
+  const [q, setQ] = useState<PendingQuote>(NO_QUOTE);
   useEffect(() => {
-    const update = () => setTotal(read());
+    const update = () => setQ(read());
     update();
     window.addEventListener("vinsight:quote", update);
     window.addEventListener("storage", update);
     return () => { window.removeEventListener("vinsight:quote", update); window.removeEventListener("storage", update); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [label, car.engine.cylinders]);
-  return total;
+  return q;
 }
 
 const money = (n: number) => fmtMoney(Math.round(n));
@@ -39,7 +46,8 @@ const monthYear = (iso: string) => new Date(iso + "T12:00:00Z").toLocaleDateStri
 
 /** Purchase price, value now (depreciation + the used-car market), money spent keeping it running, and keep vs replace. */
 export function WorthCard({ car }: { car: Car }) {
-  const pending = usePendingQuote(car);
+  const pq = usePendingQuote(car);
+  const pending = pq.total;
   const today = todayIso();
   const o = useMemo(() => ownership(car, today, pending), [car, today, pending]);
   const [editing, setEditing] = useState<"purchase" | "value" | "expense" | null>(null);
@@ -59,6 +67,7 @@ export function WorthCard({ car }: { car: Car }) {
           <Verdict o={o} />
           <Chart o={o} />
           <KeepVsReplace o={o} />
+          <RepairAdvisor car={car} o={o} pending={pq} />
           {o.uncostedEntries > 0 && (
             <p className="field-warn">
               {o.uncostedEntries} service{o.uncostedEntries === 1 ? " has" : "s have"} no cost yet. Add what you paid in Service history below, or scan the receipts, to make this accurate.

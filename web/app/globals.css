@@ -263,3 +263,23 @@ label.check input { width: auto; }
 /* let wide tables scroll inside their panel instead of stretching the page */
 .stack > *, .grid > * { min-width: 0; }
 .kvr-row > span { white-space: nowrap; }
+
+/* "Is this repair worth it?" */
+.advisor { margin-top: 20px; padding-top: 16px; border-top: 1px solid rgba(138, 155, 184, 0.15); }
+.advisor h3 { font: 600 13px var(--f-hud); text-transform: uppercase; letter-spacing: 0.12em; color: var(--steel); margin: 0 0 10px; outline: none; }
+.advisor .row > label { flex: 1 1 180px; }
+.advisor select { width: 100%; }
+.advisor .fine { font-size: 12px; margin: 8px 0 0; }
+.adv-empty { font-size: 14px; margin: 10px 0 0; }
+.verdict.neutral { color: var(--steel); --tone: var(--steel); }
+.adv-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 16px; margin: 12px 0 0; }
+.adv-facts dt { font: 11px var(--f-hud); text-transform: uppercase; letter-spacing: 0.12em; color: var(--steel); }
+.adv-facts dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.adv-reasons, .adv-tips { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; font-size: 14px; color: #c3cee6; }
+.adv-reasons li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; }
+.adv-reasons li > span { font-weight: 700; text-align: center; }
+.adv-reasons li.good > span { color: var(--ok); }
+.adv-reasons li.bad > span { color: var(--coral); }
+.adv-reasons li.neutral > span { color: var(--amber); }
+.adv-tips li { padding-left: 26px; position: relative; color: var(--ink); }
+.adv-tips li::before { content: "Tip"; position: absolute; left: 0; top: 1px; font: 600 10px var(--f-hud); text-transform: uppercase; letter-spacing: 0.08em; color: var(--holo); }

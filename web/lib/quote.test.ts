@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-// @ts-expect-error plain JS module without types
 import { PARTS } from "./parts.js";
 import { LABOR, jobHours, laborHours, quote, quoteLine } from "./quote.js";
 

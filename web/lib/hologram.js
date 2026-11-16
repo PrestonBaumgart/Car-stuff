@@ -57,6 +57,8 @@ const CSS = `
 .holo-panel .q-add .q-est { font-size: 13px; color: var(--ink); }
 .holo-panel .q-add .q-est b { color: var(--amber); font-size: 18px; display: block; }
 .holo-panel .q-add .q-est span { color: var(--steel); font-size: 12px; }
+.holo-panel .q-btns { display: grid; gap: 6px; justify-items: stretch; flex: none; }
+.holo-panel .q-advise { background: none; border: 0; padding: 2px 0; color: var(--holo); font: inherit; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .holo-panel .q-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
 .holo-panel .q-row .nm { font-weight: 600; color: var(--holo); }
 .holo-panel .q-row .amt { text-align: right; font-variant-numeric: tabular-nums; }
@@ -477,8 +479,9 @@ export function createHologram(root, options = {}) {
     const l = quoteLine({ id: p.id, qty: 1, tier: qset.tier }, qopts()), added = inQuote(p.id);
     return '<div class="q-add"><div class="q-est">Shop estimate<b>' + money(Math.round(l.total)) + "</b>" +
       "<span>" + money(Math.round(l.parts)) + " part + " + l.hours + " h labor" + (l.extras.length ? " + " + l.extras.map((e) => e.label.replace(/ \(.*/, "").toLowerCase()).join(", ") : "") + " at $" + qopts().rate + "/h</span></div>" +
-      (added ? '<button type="button" class="holo-btn ghost" data-quote-open>In quote ›</button>'
-             : '<button type="button" class="holo-btn warm" data-quote-add="' + p.id + '">Add to quote</button>') + "</div>";
+      '<div class="q-btns">' + (added ? '<button type="button" class="holo-btn ghost" data-quote-open>In quote ›</button>'
+             : '<button type="button" class="holo-btn warm" data-quote-add="' + p.id + '">Add to quote</button>') +
+      '<button type="button" class="q-advise" data-advise="' + p.id + '">Worth fixing? ›</button></div></div>';
   }
   function renderQuote() {
     const q = currentQuote(), r = qopts().rate;
@@ -528,6 +531,10 @@ export function createHologram(root, options = {}) {
   panel.addEventListener("click", function (e) {
     const t = e.target.closest("button"); if (!t) return;
     if (t.dataset.quoteAdd) quoteAdd(t.dataset.quoteAdd);
+    else if (t.dataset.advise) {
+      // the garage page's "Is this repair worth it?" picks this part and scrolls into view
+      try { window.dispatchEvent(new CustomEvent("vinsight:advise", { detail: { id: t.dataset.advise } })); } catch (err) { /* old browsers */ }
+    }
     else if (t.hasAttribute("data-quote-open")) setQuoteOpen(true);
     else if (t.hasAttribute("data-quote-close")) setQuoteOpen(false);
     else if (t.dataset.qty) {
