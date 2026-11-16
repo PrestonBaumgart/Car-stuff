@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { logService } from "@/lib/garage-store";
-import { fmtDate, fmtMiles } from "@/lib/format";
+import { fmtDate, fmtMiles, parseMoney } from "@/lib/format";
 import { currentMiles, todayIso, type ItemStatus } from "@/lib/maintenance";
 import type { Car } from "@/lib/types";
 
@@ -61,6 +61,7 @@ export function ServiceQueue({ car, queue }: { car: Car; queue: ItemStatus[] }) 
 function MarkDone({ car, itemId, onClose }: { car: Car; itemId: string; onClose: () => void }) {
   const [date, setDate] = useState(todayIso());
   const [miles, setMiles] = useState(String(currentMiles(car) ?? ""));
+  const [cost, setCost] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   function save(e: React.FormEvent) {
@@ -68,7 +69,9 @@ function MarkDone({ car, itemId, onClose }: { car: Car; itemId: string; onClose:
     const n = Number(miles.replace(/,/g, ""));
     if (!miles.trim() || !Number.isFinite(n) || n < 0) return setError("Enter the odometer reading.");
     if (!date) return setError("Pick a date.");
-    logService(car.vin, { itemId, date, miles: n });
+    const paid = parseMoney(cost);
+    if (cost.trim() && paid == null) return setError("Enter the cost in dollars, or leave it blank.");
+    logService(car.vin, { itemId, date, miles: n, ...(paid != null ? { cost: paid } : {}) });
     onClose();
   }
 
@@ -81,6 +84,10 @@ function MarkDone({ car, itemId, onClose }: { car: Car; itemId: string; onClose:
       <label>
         Odometer
         <input value={miles} onChange={(e) => setMiles(e.target.value)} inputMode="numeric" autoFocus />
+      </label>
+      <label>
+        Cost (optional)
+        <input value={cost} onChange={(e) => setCost(e.target.value)} inputMode="decimal" placeholder="$0.00" />
       </label>
       <button className="btn small">Save</button>
       <button type="button" className="btn ghost small" onClick={onClose}>

@@ -2,10 +2,11 @@
 
 import { useRef, useState } from "react";
 import { logOdometer, logService, saveInsurance, saveRegistration } from "@/lib/garage-store";
+import { fmtMoney, parseMoney, splitCost } from "@/lib/format";
 import { currentMiles, scheduleFor, todayIso } from "@/lib/maintenance";
 import { readPhoto } from "@/lib/ocr";
 import { detectKind, findVins, parseInsurance, parseReceipt, parseRegistration, type ScanKind } from "@/lib/scan";
-import type { Car } from "@/lib/types";
+import { REPAIR_ID, type Car } from "@/lib/types";
 
 const STATES = ["AL","AK","AZ","AR","CA","CO","CT","DE","DC","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY"];
 const KIND_NAME: Record<ScanKind, string> = { receipt: "Service receipt", insurance: "Insurance card", registration: "Registration card" };
@@ -27,7 +28,8 @@ function fill(kind: ScanKind, text: string, car: Car): { fields: Fields; service
     fields: {
       date: r.date ?? todayIso(),
       miles: String(r.miles ?? currentMiles(car) ?? ""),
-      note: [r.shop, r.total].filter(Boolean).join(" · "),
+      cost: r.total ? r.total.replace(/[$,]/g, "") : "",
+      note: r.shop ?? "",
     },
     services: r.services,
   };
@@ -75,11 +77,16 @@ export function ScanCard({ car }: { car: Car }) {
     } else {
       const miles = Number(String(f.miles || "").replace(/,/g, ""));
       const date = f.date || todayIso();
-      s.services.forEach((itemId) => logService(car.vin, { itemId, date, miles, note: f.note }));
-      if (!s.services.length && miles) logOdometer(car.vin, { date, miles });
+      const paid = parseMoney(f.cost ?? "");
+      // one receipt, several services: split what was paid evenly so the total still adds up
+      const shares = paid != null && s.services.length ? splitCost(paid, s.services.length) : [];
+      s.services.forEach((itemId, i) => logService(car.vin, { itemId, date, miles, note: f.note, ...(shares.length ? { cost: shares[i] } : {}) }));
+      if (!s.services.length && paid != null) logService(car.vin, { itemId: REPAIR_ID, date, miles, note: f.note || "Repair", cost: paid });
+      else if (!s.services.length && miles) logOdometer(car.vin, { date, miles });
+      const spent = paid != null ? ` (${fmtMoney(paid)})` : "";
       message = s.services.length
-        ? `Logged ${s.services.length} service${s.services.length === 1 ? "" : "s"} on ${date}${miles ? ` at ${miles.toLocaleString("en-US")} mi` : ""}.`
-        : "Saved the odometer reading.";
+        ? `Logged ${s.services.length} service${s.services.length === 1 ? "" : "s"}${spent} on ${date}${miles ? ` at ${miles.toLocaleString("en-US")} mi` : ""}.`
+        : paid != null ? `Logged a ${fmtMoney(paid)} repair on ${date}.` : "Saved the odometer reading.";
     }
     URL.revokeObjectURL(s.preview);
     setS({ step: "done", message });
@@ -167,7 +174,8 @@ export function ScanCard({ car }: { car: Car }) {
                 <div className="specs">
                   {input("date", "Service date", "date")}
                   {input("miles", "Mileage", "number", { min: 0, required: true, inputMode: "numeric" })}
-                  {input("note", "Shop and total (note)")}
+                  {input("cost", "Total paid ($)", "text", { inputMode: "decimal" })}
+                  {input("note", "Shop or note")}
                 </div>
                 <fieldset className="scan-services">
                   <legend className="hud">Services done ({s.services.length} found)</legend>

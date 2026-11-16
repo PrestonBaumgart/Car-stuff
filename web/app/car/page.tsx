@@ -14,10 +14,11 @@ import { ScanCard } from "@/components/ScanCard";
 import { DueBanner } from "@/components/DueBanner";
 import { ServiceQueue } from "@/components/ServiceQueue";
 import { SpecsCard } from "@/components/SpecsCard";
-import { removeCar, removeService, renameCar, useCar } from "@/lib/garage-store";
-import { carTitle, fmtDate, fmtMiles } from "@/lib/format";
+import { WorthCard } from "@/components/WorthCard";
+import { removeCar, removeService, renameCar, setServiceCost, useCar } from "@/lib/garage-store";
+import { carTitle, fmtDate, fmtMiles, fmtMoney, parseMoney } from "@/lib/format";
 import { DEFAULT_SCHEDULE, healthScore, serviceQueue } from "@/lib/maintenance";
-import type { Car } from "@/lib/types";
+import { REPAIR_ID, type Car } from "@/lib/types";
 
 export default function CarPage() {
   return (
@@ -57,6 +58,7 @@ function CarView() {
           <SpecsCard key={car.vin} car={car} />
         </div>
       </div>
+      <WorthCard car={car} />
       <PapersCard car={car} />
       <KnownIssues car={car} />
       <History car={car} />
@@ -123,14 +125,15 @@ function History({ car }: { car: Car }) {
       <div className="table-scroll">
         <table>
           <thead>
-            <tr><th>Date</th><th>Service</th><th>Miles</th><th /></tr>
+            <tr><th>Date</th><th>Service</th><th>Miles</th><th>Cost</th><th /></tr>
           </thead>
           <tbody>
             {rows.map((s) => (
               <tr key={s.index}>
                 <td>{fmtDate(s.date)}</td>
-                <td>{names[s.itemId] ?? s.itemId}</td>
-                <td>{fmtMiles(s.miles)}</td>
+                <td>{s.itemId === REPAIR_ID ? s.note || "Repair" : names[s.itemId] ?? s.itemId}</td>
+                <td>{s.miles ? fmtMiles(s.miles) : "—"}</td>
+                <td><CostCell vin={car.vin} index={s.index} cost={s.cost} /></td>
                 <td style={{ textAlign: "right" }}>
                   <button className="btn ghost small" onClick={() => removeService(car.vin, s.index)} aria-label={`Delete ${names[s.itemId]} on ${s.date}`}>
                     Delete
@@ -142,6 +145,23 @@ function History({ car }: { car: Car }) {
         </table>
       </div>
     </section>
+  );
+}
+
+/** What a service cost, or an "Add cost" button that turns into a small input. */
+function CostCell({ vin, index, cost }: { vin: string; index: number; cost?: number }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(cost != null ? String(cost) : "");
+  if (!editing) {
+    return cost != null
+      ? <button className="link-btn" onClick={() => setEditing(true)} aria-label={`Change cost ${fmtMoney(cost)}`}>{fmtMoney(cost)}</button>
+      : <button className="btn ghost small" onClick={() => setEditing(true)}>Add cost</button>;
+  }
+  return (
+    <form className="cost-edit" onSubmit={(e) => { e.preventDefault(); const n = parseMoney(value); setServiceCost(vin, index, n ?? undefined); setEditing(false); }}>
+      <input value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" placeholder="$0.00" aria-label="Cost in dollars" autoFocus />
+      <button className="btn small">Save</button>
+    </form>
   );
 }
 

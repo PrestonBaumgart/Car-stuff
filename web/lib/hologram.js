@@ -448,7 +448,11 @@ export function createHologram(root, options = {}) {
   let quoteOpen = false;
   const qopts = () => ({ rate: Number(qset.rate) || DEFAULTS.rate, tax: qset.tax, vehicle });
   const currentQuote = () => quote(quoteItems, qopts());
-  function saveQuote() { writeJson(quoteKey(), quoteItems); writeJson(QUOTE_SETTINGS, qset); }
+  function saveQuote() {
+    writeJson(quoteKey(), quoteItems); writeJson(QUOTE_SETTINGS, qset);
+    // let the rest of the page (the "Is it still worth it?" card) know the quote changed
+    try { window.dispatchEvent(new CustomEvent("vinsight:quote", { detail: { car: carLabel(vehicle) } })); } catch (e) { /* old browsers */ }
+  }
   const inQuote = (id) => quoteItems.find((i) => i.id === id);
 
   function quoteAdd(id) {

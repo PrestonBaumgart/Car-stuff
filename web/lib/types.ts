@@ -23,6 +23,23 @@ export interface ServiceEntry {
   date: string; // ISO date, yyyy-mm-dd
   miles: number;
   note?: string;
+  /** What was paid, in dollars. A receipt that covers several services is split evenly across them. */
+  cost?: number;
+}
+
+/** A repair or other expense that isn't on the maintenance schedule (itemId in ServiceEntry). */
+export const REPAIR_ID = "repair";
+
+/** How the owner bought the car. Saved only in this browser. */
+export interface Purchase {
+  /** Price paid in dollars, before tax and fees. */
+  price: number;
+  date: string; // yyyy-mm-dd
+  /** Odometer when bought; 0 or missing for a new car. */
+  miles?: number;
+  /** The owner's own value for the car today (from Kelley Blue Book, Edmunds or an offer). Overrides the estimate. */
+  value?: number;
+  valueDate?: string;
 }
 
 /** Owner-entered specs. Free APIs don't publish these, so the owner fills them in from the manual or door sticker. */
@@ -42,6 +59,7 @@ export interface Car extends Vehicle {
   specs: Specs;
   insurance?: Insurance;
   registration?: Registration;
+  purchase?: Purchase;
 }
 
 /** Owner-entered insurance details. Saved only in this browser. */

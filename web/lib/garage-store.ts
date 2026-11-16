@@ -3,7 +3,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import type { Car, Insurance, OdometerEntry, Registration, ServiceEntry, Specs, Vehicle } from "./types";
+import type { Car, Insurance, OdometerEntry, Purchase, Registration, ServiceEntry, Specs, Vehicle } from "./types";
 
 const KEY = "vinsight.garage.v1";
 const EMPTY: Car[] = [];
@@ -89,6 +89,10 @@ export function logService(vin: string, entry: ServiceEntry) {
   update(vin, (c) => ({ ...c, serviceLog: [...c.serviceLog, entry] }));
 }
 
+export function setServiceCost(vin: string, index: number, cost: number | undefined) {
+  update(vin, (c) => ({ ...c, serviceLog: c.serviceLog.map((s, i) => (i === index ? { ...s, cost } : s)) }));
+}
+
 export function removeService(vin: string, index: number) {
   update(vin, (c) => ({ ...c, serviceLog: c.serviceLog.filter((_, i) => i !== index) }));
 }
@@ -103,4 +107,8 @@ export function saveInsurance(vin: string, insurance: Insurance | undefined) {
 
 export function saveRegistration(vin: string, registration: Registration | undefined) {
   update(vin, (c) => ({ ...c, registration }));
+}
+
+export function savePurchase(vin: string, purchase: Purchase | undefined) {
+  update(vin, (c) => ({ ...c, purchase }));
 }
